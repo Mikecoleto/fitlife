@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FitLife Tracker — PWA</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<style>
+  :root{ --bg:#0f172a; --muted:#94a3b8; --text:#e5e7eb; --accent:#22c55e; --accent-2:#06b6d4; --danger:#ef4444; --card:#1f2937; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;background:linear-gradient(180deg,#0b1220,#0f172a 30%,#0f172a);color:var(--text)}
+  a{color:var(--accent-2)} .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:1.4rem;margin:0}
+  .brand{display:flex;gap:10px;align-items:center}
+  .brand .logo{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:radial-gradient(closest-side,#22c55e,#16a34a)}
+  .pill{background:#0b1020;border:1px solid #1f2a44;color:#c7d2fe;border-radius:999px;padding:6px 10px;font-size:.8rem}
+  .grid{display:grid;gap:16px} @media(min-width:900px){ .grid{grid-template-columns:2fr 1fr} }
+  .card{background:var(--card); border:1px solid #253047; border-radius:14px; padding:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button,input,textarea{background:#0c1427;color:var(--text);border:1px solid #233253;border-radius:10px;padding:10px 12px;font-size:1rem}
+  button{cursor:pointer} .btn-primary{background:linear-gradient(180deg,#22c55e,#16a34a);border:none;color:#06210e}
+  .btn-danger{background:linear-gradient(180deg,#ef4444,#dc2626);border:none}
+  .muted{color:var(--muted);font-size:.92rem}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:#0b1222;border:1px solid #223152;border-radius:12px;padding:12px;text-align:center}
+  .stat .num{font-size:1.8rem;font-weight:700}
+  .calendar .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal-cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #223152;background:#0b1222;position:relative}
+  .cal-cell.muted{opacity:.45} .cal-cell.today{outline:2px solid var(--accent-2)} .cal-cell.done{background:linear-gradient(180deg,#064e3b,#065f46); border-color:#0f766e}
+  .cal-cell .dot{position:absolute;bottom:6px;width:6px;height:6px;border-radius:999px;background:#10b981}
+  .login-wrap.card{ max-width:480px; margin:16px auto; padding:20px; }
+  .login-wrap label{ display:block; margin:10px 0 6px; font-weight:600; } .login-wrap input{display:block;width:100%}
+  .plan details{background:#0b1222;border:1px solid #223152;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .plan details[open]{background:#0e1830;border-color:#2a3a5f} .plan summary{cursor:pointer;display:flex;gap:8px}
+  .plan summary::after{content:"▾";margin-left:auto;color:#8aa0c7;transition:transform .15s} .plan details[open] summary::after{transform:rotate(180deg)}
+  .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#0d1b33;border:1px solid #233253;font-size:.8rem}
+  .notice{background:#0b1222;border:1px solid #38507c;padding:10px;border-radius:10px;margin:8px 0}
+  .hero{background:linear-gradient(135deg,#0c1630,#0e1c3e);border:1px solid #273a66;border-radius:14px;padding:18px;margin-bottom:14px}
+  .center{text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="brand"><div class="logo">💪</div>
+      <div><h1>FitLife Tracker</h1><div class="muted">Tu camino hacia un estilo de vida más saludable</div></div>
+    </div>
+    <div id="sessionArea"></div>
+  </header>
+
+  <!-- Bienvenida + login -->
+  <section id="guestView" style="display:none">
+    <div class="hero">
+      <h2>Bienvenido 👋</h2>
+      <p class="muted">Instala esta app en tu teléfono para recibir recordatorios. En iPhone: Safari → Compartir → <strong>Añadir a pantalla de inicio</strong>.</p>
+    </div>
+    <section id="authView" class="login-wrap card">
+      <h3 class="center">Inicia sesión</h3>
+      <label>Usuario</label>
+      <input id="loginUser" placeholder="ej. miguel" autocomplete="username" />
+      <label>Contraseña</label>
+      <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" />
+      <div class="row" style="margin-top:10px"><button class="btn btn-primary" id="btnLogin">Entrar</button></div>
+      <div class="muted center" style="margin-top:10px">¿Aún no tienes cuenta? <a href="#" id="goRegister">Crear cuenta</a></div>
+    </section>
+
+    <section id="registerView" class="login-wrap card" style="display:none">
+      <h3 class="center">Crear cuenta</h3>
+      <label>Elige un usuario</label>
+      <input id="regUser" placeholder="ej. ana" autocomplete="username" />
+      <label>Crea una contraseña</label>
+      <input id="regPass" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" />
+      <div class="row" style="margin-top:10px"><button class="btn btn-primary" id="btnRegister">Crear cuenta</button><a href="#" id="goLogin" class="btn">Volver</a></div>
+      <div class="muted" id="limitMsg"></div>
+    </section>
+  </section>
+
+  <!-- App -->
+  <section id="appView" style="display:none">
+    <div id="monthlyNotice" class="notice" style="display:none"></div>
+    <div class="grid">
+      <div class="left">
+        <div class="card">
+          <h3>¿Hiciste ejercicio hoy?</h3>
+          <div class="row">
+            <button id="btnYesToday" class="btn btn-primary">✅ Sí, ejercité</button>
+            <button id="btnNoToday" class="btn">❌ No hice</button>
+            <span id="todayStatus" class="muted"></span>
+            <span id="exerciseBadge" class="badge" style="display:none">Pendiente hoy</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>📊 Estadísticas</h3>
+          <div class="stats">
+            <div class="stat"><div class="muted">Esta Semana</div><div class="num" id="statWeek">0</div></div>
+            <div class="stat"><div class="muted">Este Mes</div><div class="num" id="statMonth">0</div></div>
+          </div>
+        </div>
+        <div class="card calendar">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+            <button class="btn" id="prevMonth">←</button>
+            <div id="calTitle" class="section-title"></div>
+            <button class="btn" id="nextMonth">→</button>
+          </div>
+          <div class="muted" style="margin-bottom:6px">Toca un día para marcar/desmarcar (no permite futuro)</div>
+          <div class="cal-grid" id="calWeekdays"></div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+        <div class="card" id="weeklyProgramCard">
+          <h3>🏋️‍♂️ Programa de Entrenamiento Semanal</h3>
+          <p class="muted">Hipertrofia (38—40): RPE 7—9, 1—3 RIR.</p>
+          <div class="row" style="margin-bottom:8px"><button id="btnExpandAll" class="btn">Expandir todo</button><button id="btnCollapseAll" class="btn">Contraer todo</button></div>
+          <div class="plan">
+            <details class="day" data-day="1"><summary><strong>Lunes — Pecho & Tríceps</strong></summary><ul><li>Press banca 4×6—8</li><li>Press inclinado 3×8—10</li><li>Aperturas 3×12—15</li><li>Fondos 3×6—10</li><li>Extensión cuerda 3×10—12</li></ul></details>
+            <details class="day" data-day="2"><summary><strong>Martes — Espalda & Bíceps</strong></summary><ul><li>Dominadas 4×6—8</li><li>Remo barra 3×6—8</li><li>Pull-over 3×10—12</li><li>Curl barra 3×8—10</li><li>Curl alterno 2×10—12</li></ul></details>
+            <details class="day" data-day="3"><summary><strong>Miércoles — Piernas</strong></summary><ul><li>Sentadilla 4×5—7</li><li>Prensa 3×8—10</li><li>Gemelos 4×10—15</li><li>Zancadas 2×12—14</li><li>Plancha 3×30—45″</li></ul></details>
+            <details class="day" data-day="4"><summary><strong>Jueves — Hombros & Core</strong></summary><ul><li>Press militar 4×5—7</li><li>Laterales 4×12—15</li><li>Face‑pull 3×12—15</li><li>Pallof 3×10—12</li><li>Farmer's walk 3×30—40 m</li></ul></details>
+            <details class="day" data-day="5"><summary><strong>Viernes — Full Body</strong></summary><ul><li>PM rumano 4×6—8</li><li>Banca pausa 3×5—6</li><li>Remo mancuerna 3×8—10</li><li>Hip thrust 3×8—10</li><li>Ab‑wheel 3×8—12</li></ul></details>
+            <details class="day" data-day="6"><summary><strong>Sábado — Cardio & Movilidad</strong></summary><ul><li>Cardio Z2 20—30′</li><li>Movilidad 10—15′</li><li>Respiración 4‑7‑8 5′</li></ul></details>
+            <details class="day" data-day="0"><summary><strong>Domingo — Descanso activo</strong></summary><ul><li>Caminata o paseo</li><li>Postura 5—10′</li><li>Estiramientos</li></ul></details>
+          </div>
+        </div>
+        <div class="card"><h3>🧘‍♂️ Relajación 4‑7‑8</h3><div class="row"><button id="breathStart" class="btn">Comenzar</button><button id="breathStop" class="btn">Detener</button><span id="breathCue" class="muted"></span></div></div>
+      </div>
+      <div class="right">
+        <div class="card" id="profileCard">
+          <h3>👤 Perfil</h3>
+          <div class="muted" id="profileUser"></div>
+          <h4 style="margin:10px 0 6px">🔔 Notificaciones</h4>
+          <div class="row"><button id="btnEnablePush" class="btn">Habilitar notificaciones</button><span id="pushStatus" class="muted">Permiso: desconocido</span></div>
+          <h4 style="margin:12px 0 6px">📦 Datos</h4>
+          <div class="row"><button id="btnExport" class="btn">Exportar datos</button><label class="pill">Importar <input id="fileImport" type="file" accept="application/json" style="display:none" /></label></div>
+        </div>
+        <div class="card"><h3>📈 Seguimiento de Progreso (mensual)</h3><div id="progressGate" class="muted" style="margin-bottom:8px"></div>
+          <label>Peso Actual (kg)</label><input id="progWeight" type="number" inputmode="decimal" min="0" step="0.1" placeholder="ej. 72.5" />
+          <label>Foto de Progreso</label><input id="progPhoto" type="file" accept="image/*" /><img id="photoPreview" class="img-preview" style="display:none;max-width:100%;max-height:180px;border-radius:8px;border:1px solid #233253;margin-top:8px" />
+          <label>Notas (opcional)</label><textarea id="progNotes" rows="3" placeholder="¿Cómo te sentiste hoy?"></textarea>
+          <div class="row" style="margin-top:10px"><button id="saveProgress" class="btn btn-primary">Guardar Progreso</button></div>
+          <div class="muted" id="lastProgress" style="margin-top:8px"></div>
+        </div>
+        <div class="card"><h3>⚙️ Herramientas</h3><div class="row"><button id="btnClearUser" class="btn">Borrar datos de este usuario</button><button id="btnResetApp" class="btn btn-danger">Restablecer app</button></div>
+          <div class="muted" style="margin-top:6px">⚠️ Borra cuentas y datos locales de todos los usuarios.</div></div>
+      </div>
+    </div>
+    <div class="footer">Hecho con 💙. Mantén hábitos, no perfección.</div>
+  </section>
+</div>
+
+<script>
+const $ = (s)=>document.querySelector(s); const $$ = (s)=>Array.from(document.querySelectorAll(s));
+const fmt = (n)=>n.toString().padStart(2,'0');
+const todayStr = ()=>{ const d=new Date(); return `${d.getFullYear()}-${fmt(d.getMonth()+1)}-${fmt(d.getDate())}`; };
+const monthKey = (d=new Date())=>`${d.getFullYear()}-${fmt(d.getMonth()+1)}`;
+const toKey = (d)=> typeof d==='string'? d : `${d.getFullYear()}-${fmt(d.getMonth()+1)}-${fmt(d.getDate())}`;
+const startOfDay=(d)=> new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+const LS_USERS='fitlife:users', LS_SESSION='fitlife:session', LS_DATA_PREFIX='fitlife:data:';
+function readUsers(){ try{ return JSON.parse(localStorage.getItem(LS_USERS))||{} }catch{ return {} } }
+function writeUsers(o){ localStorage.setItem(LS_USERS, JSON.stringify(o)); }
+function sessionUser(){ try{ return JSON.parse(localStorage.getItem(LS_SESSION)) }catch{ return null } }
+function setSession(u){ localStorage.setItem(LS_SESSION, JSON.stringify(u)); }
+function clearSession(){ localStorage.removeItem(LS_SESSION); }
+function userDataKey(u){ return `${LS_DATA_PREFIX}${u}` }
+function readUserData(u){ try{ return JSON.parse(localStorage.getItem(userDataKey(u))) || {workouts:{}, progress:[], monthlyDone:{}} }catch{ return {workouts:{}, progress:[], monthlyDone:{}} } }
+function writeUserData(u,d){ localStorage.setItem(userDataKey(u), JSON.stringify(d)); }
+
+async function sha256(t){ const e=new TextEncoder(); const b=await crypto.subtle.digest('SHA-256', e.encode(t)); return Array.from(new Uint8Array(b)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function randSalt(l=12){ const c='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; let s=''; for(let i=0;i<l;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+async function hashPassword(p,s){ return sha256(p+':'+s); }
+
+const guestView=$('#guestView'), authView=$('#authView'), registerView=$('#registerView'), appView=$('#appView'), sessionArea=$('#sessionArea');
+function showGuest(){ guestView.style.display=''; appView.style.display='none'; }
+function showApp(){ guestView.style.display='none'; appView.style.display=''; }
+function renderSessionBar(username){ if(username){ sessionArea.innerHTML=`<span class="pill">👤 ${username}</span> <button class="btn" id="btnLogout">Cerrar sesión</button>`; $('#btnLogout').onclick=()=>{ clearSession(); showGuest(); renderSessionBar(null); }; } else { sessionArea.innerHTML=''; } }
+
+let calCurrent=new Date(); const calTitle=$('#calTitle'), calGrid=$('#calGrid'), calWeekdays=$('#calWeekdays'); const WEEKDAYS=['L','M','X','J','V','S','D'];
+function weekRange(d){ const dt=new Date(d), day=(dt.getDay()+6)%7; const s=new Date(dt); s.setDate(dt.getDate()-day); const e=new Date(s); e.setDate(s.getDate()+6); s.setHours(0,0,0,0); e.setHours(23,59,59,999); return [s,e]; }
+function monthRange(d){ const s=new Date(d.getFullYear(), d.getMonth(), 1); const e=new Date(d.getFullYear(), d.getMonth()+1, 0,23,59,59,999); return [s,e]; }
+
+function renderCalendar(u){ const data=readUserData(u); const locale='es-ES'; calTitle.textContent=calCurrent.toLocaleDateString(locale,{month:'long',year:'numeric'});
+  calWeekdays.innerHTML=''; WEEKDAYS.forEach(w=>{ const el=document.createElement('div'); el.className='cal-cell muted'; el.style.aspectRatio='unset'; el.textContent=w; calWeekdays.appendChild(el); });
+  calGrid.innerHTML=''; const first=new Date(calCurrent.getFullYear(), calCurrent.getMonth(), 1); const last=new Date(calCurrent.getFullYear(), calCurrent.getMonth()+1, 0); const blanks=(first.getDay()+6)%7; for(let i=0;i<blanks;i++){ const el=document.createElement('div'); el.className='cal-cell muted'; calGrid.appendChild(el);} const today=startOfDay(new Date());
+  for(let day=1; day<=last.getDate(); day++){ const date=new Date(calCurrent.getFullYear(), calCurrent.getMonth(), day); const key=toKey(date); const el=document.createElement('div'); el.className='cal-cell'; el.textContent=day; if(+startOfDay(date)===+today) el.classList.add('today'); const w=data.workouts[key]; if(w?.done){ el.classList.add('done'); const dot=document.createElement('div'); dot.className='dot'; el.appendChild(dot);} el.onclick=()=>{ if(startOfDay(date)>today){ alert('No puedes marcar días futuros.'); return; } const d=readUserData(u); const cur=d.workouts[key]?.done ? false : true; d.workouts[key]={done:cur, notes:d.workouts[key]?.notes||''}; writeUserData(u,d); updateTodayStatus(u); updateStats(u); renderCalendar(u); notifyDailyStatus(u,cur); };
+    calGrid.appendChild(el); }
+}
+
+function updateTodayStatus(u){ const d=readUserData(u); const w=d.workouts[todayStr()]; const label=$('#todayStatus'); const badge=$('#exerciseBadge'); if(!w){ label.textContent='Aún no has registrado ejercicio para hoy'; badge.style.display='inline-block'; } else if(w.done){ label.textContent='✔️ ¡Bien! Hoy registraste ejercicio.'; badge.style.display='none'; } else { label.textContent='❌ Hoy marcaste que no hiciste ejercicio.'; badge.style.display='inline-block'; } }
+function updateStats(u){ const d=readUserData(u); const [ws,we]=weekRange(new Date()); const [ms,me]=monthRange(new Date()); let week=0,month=0; for(const [k,v] of Object.entries(d.workouts)){ const [Y,M,DD]=k.split('-'); const dt=new Date(+Y,+M-1,+DD); if(v.done){ if(dt>=ws&&dt<=we) week++; if(dt>=ms&&dt<=me) month++; } } $('#statWeek').textContent=week; $('#statMonth').textContent=month; }
+
+function hasProgressThisMonth(u){ const d=readUserData(u); const mk=monthKey(); if(d.monthlyDone?.[mk]) return true; const [ms,me]=monthRange(new Date()); return d.progress.some(p=>{ const dt=new Date(p.date); return dt>=ms && dt<=me; }); }
+function setMonthlyDone(u, done=true){ const d=readUserData(u); const mk=monthKey(); d.monthlyDone=d.monthlyDone||{}; d.monthlyDone[mk]=!!done; writeUserData(u,d); notifyMonthlyStatus(u,!!done); }
+function renderMonthlyNotice(u){ const el=$('#monthlyNotice'); const gate=$('#progressGate'); if(!hasProgressThisMonth(u)){ el.style.display='block'; el.textContent='📅 Chequeo mensual de progreso pendiente este mes.'; gate.textContent='Completa este formulario una vez este mes. Recibirás recordatorios diarios hasta completarlo.'; } else { el.style.display='none'; gate.textContent='Completado este mes ✅'; } }
+
+let breathTimer=null; function startBreath(){ const cue=$('#breathCue'); let phase=0; const phases=[{txt:'Inhala (4s)…',ms:4000},{txt:'Mantén (7s)…',ms:7000},{txt:'Exhala (8s)…',ms:8000}]; function step(){ const p=phases[phase]; cue.textContent=p.txt; breathTimer=setTimeout(()=>{ phase=(phase+1)%3; step(); }, p.ms);} step(); } function stopBreath(){ clearTimeout(breathTimer); breathTimer=null; $('#breathCue').textContent=''; }
+
+function handlePhotoPreview(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); }); }
+async function saveProgress(u){ const weight=parseFloat($('#progWeight').value); const notes=$('#progNotes').value.trim(); let photoData=null; const file=$('#progPhoto').files[0]; if(file){ if(file.size>1.2*1024*1024){ alert('La foto supera 1.2 MB.'); return; } photoData=await handlePhotoPreview(file); }
+  const d=readUserData(u); d.progress.push({ date:new Date().toISOString(), weight:isNaN(weight)?null:weight, notes, photoData }); writeUserData(u,d); $('#progWeight').value=''; $('#progNotes').value=''; $('#progPhoto').value=''; $('#photoPreview').style.display='none'; renderLastProgress(u); setMonthlyDone(u,true); renderMonthlyNotice(u); alert('Progreso guardado ✅'); }
+function renderLastProgress(u){ const d=readUserData(u); if(!d.progress.length){ $('#lastProgress').textContent='Sin registros aún.'; return; } const last=d.progress[d.progress.length-1]; const when=new Date(last.date).toLocaleString('es-ES'); let txt=`Último registro: ${when}`; if(last.weight!=null) txt+=` · Peso: ${last.weight} kg`; if(last.notes) txt+=` · Notas: ${last.notes}`; $('#lastProgress').textContent=txt; }
+
+function exportUser(u){ const blob=new Blob([ JSON.stringify(readUserData(u), null, 2) ], {type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`fitlife_${u}_${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href); }
+function importUser(u,file){ const r=new FileReader(); r.onload=()=>{ try{ const parsed=JSON.parse(r.result); if(!parsed||typeof parsed!=='object') throw new Error('JSON inválido'); writeUserData(u,parsed); updateTodayStatus(u); updateStats(u); renderCalendar(u); renderLastProgress(u); renderMonthlyNotice(u); alert('Datos importados ✅'); }catch(e){ alert('Error al importar: '+e.message); } }; r.readAsText(file); }
+
+const API_BASE=location.origin;
+async function askNotificationPermission(){ const res=await Notification.requestPermission(); return res; }
+async function registerSW(){ if(!('serviceWorker' in navigator)) return; try{ await navigator.serviceWorker.register('/service-worker.js'); }catch(e){ console.error('SW register error', e); } }
+async function subscribePush(username){ const reg=await navigator.serviceWorker.ready; const existing=await reg.pushManager.getSubscription(); if(existing) return existing; const r=await fetch(`${API_BASE}/api/vapidPublicKey`); if(!r.ok){ alert('No se obtuvo clave pública VAPID del servidor'); return null; } const vapidPublicKey=await r.text(); const sub=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) }); await fetch(`${API_BASE}/api/subscribe`,{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, subscription: sub }) }); return sub; }
+function urlBase64ToUint8Array(base64String){ const padding='='.repeat((4-base64String.length%4)%4); const base64=(base64String+padding).replace(/\-/g,'+').replace(/_/g,'/'); const raw=atob(base64); const arr=new Uint8Array(raw.length); for(let i=0;i<raw.length;i++) arr[i]=raw.charCodeAt(i); return arr; }
+async function notifyDailyStatus(username, done){ try{ await fetch(`${API_BASE}/api/status/daily`,{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, date: todayStr(), done: !!done }) }); }catch(e){ console.warn('No se pudo notificar estado diario', e); } }
+async function notifyMonthlyStatus(username, monthlyDone){ try{ await fetch(`${API_BASE}/api/status/monthly`,{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, month: monthKey(), done: !!monthlyDone }) }); }catch(e){ console.warn('No se pudo notificar estado mensual', e); } }
+
+// NUEVA FUNCIÓN DE REGISTRO CON BASE DE DATOS
+async function signupToDatabase(username, password) {
+  try {
+    const res = await fetch(`${API_BASE}/api/users`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+
+    let js = null;
+    try { js = await res.json(); } catch {}
+    
+    if (!res.ok || !js?.ok) {
+      const msg = js?.message || js?.error || `HTTP ${res.status}`;
+      console.
